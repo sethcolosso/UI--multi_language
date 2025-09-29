@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Multi-Language Translator<br>Tembea254
-  </title>
+  <title>Multi-Language Model UI</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -41,13 +40,19 @@
       background: #eee;
       border-radius: 8px;
     }
+    .recording {
+      background: red;
+      color: white;
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <h2>🌍 Multi-Language Model</h2>
+    <h2>🌍 Multi-Language Translator<br>Tembea254</h2>
 
-    <textarea id="inputText" placeholder="Type your text..."></textarea>
+    <textarea id="inputText" placeholder="Type or record your text..."></textarea>
+
+    <button id="recordBtn">🎤 Record Voice</button>
 
     <label for="langSelect">Choose Output Language:</label>
     <select id="langSelect">
@@ -63,6 +68,44 @@
   </div>
 
   <script>
+    let mediaRecorder;
+    let audioChunks = [];
+
+    const recordBtn = document.getElementById("recordBtn");
+
+    recordBtn.addEventListener("click", async () => {
+      if (!mediaRecorder || mediaRecorder.state === "inactive") {
+        let stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+
+        mediaRecorder.onstop = async () => {
+          const audioBlob = new Blob(audioChunks, { type: "audio/wav" });
+          audioChunks = [];
+
+          let formData = new FormData();
+          formData.append("file", audioBlob, "recording.wav");
+
+          let response = await fetch("http://127.0.0.1:5000/transcribe", {
+            method: "POST",
+            body: formData
+          });
+
+          let result = await response.json();
+          document.getElementById("inputText").value = result.text;
+          recordBtn.classList.remove("recording");
+          recordBtn.innerText = "🎤 Record Voice";
+        };
+
+        mediaRecorder.start();
+        recordBtn.classList.add("recording");
+        recordBtn.innerText = "🔴 Stop Recording";
+      } else {
+        mediaRecorder.stop();
+      }
+    });
+
     async function translateText() {
       let text = document.getElementById("inputText").value;
       let lang = document.getElementById("langSelect").value;
@@ -79,3 +122,4 @@
   </script>
 </body>
 </html>
+
